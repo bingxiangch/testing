@@ -9,6 +9,6 @@ class RepairRequest(BaseModel):
     pivot_names: list[str]
     pivot_data: list[dict]
     reasoner_name: str
-    index_name: Optional[str] = None
+    index_name: list[str]
     index_type: Optional[str] = None
     reranker_type: Optional[str] = None

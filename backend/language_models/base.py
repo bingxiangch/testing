@@ -97,7 +97,7 @@ class LanguageModel(ABC):
                 "value": value,
                 "table_name": table_name,
                 "row_number": row_number,
-                "tuple": retrived_object,
+                "citation": retrieved,
             }
 
         except Exception as e:
@@ -147,7 +147,7 @@ class LanguageModel(ABC):
                 "value": value,
                 "table_name": table_name,
                 "row_number": row_number,
-                "tuple": retrived_object,
+                "citation": retrieved,
             }
         except Exception as e:
             pass
@@ -227,7 +227,7 @@ class LanguageModel(ABC):
                 "value": value,
                 "table_name": table_name,
                 "row_number": row_number,
-                "tuple": retrived_object,
+                "citation": retrieved,
             }
 
         except:

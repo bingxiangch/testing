@@ -8,23 +8,28 @@ class Llama3_1(LanguageModel):
 
     def __init__(self):
         super().__init__(type="local")
-        self.model = "llama3.1"
+        self.model = "llama3.1:8b-instruct-q4_K_M"
         self.client = Client(host=os.getenv("OLLAMA_URL"))
 
-    def prompt_wrapper(self, text: str) -> str:
-        # Create the messages object for the Llama3.1 model
+    def prompt_wrapper(self, text: str) -> list:
         messages = [
             {
                 "role": "system",
-                "content": """You are a data expert. Your task is to provide the value of the missing attribute for the given object. 
-                If a context is given which contains other related objects, you must only use those to determine the missing attribute value for the target entity. 
-                If a context is not provided, you must determine the value for the missing attribute yourself. In such a case, always return the most likely value. 
-                Your response should have the following format: {'value' : <the value for the missing attribute> , 'table_name' : <'' if no context is given, else the table_name value of the object from the context you took the value from> , 'row_number' : <'' if no context is given, else the row_number value of the object from the context you took the value from> , 'object_id' : <'' if no context is given, else the Object ID / Number (example: 'Object 1' or 'Object 4' etc) of the object from the context you took the value from> }. 
-                Do not return any additional text or explanation.""",
+                "content":
+                    "You are a data-cleaning assistant.\n"
+                    "Input JSON has: value, guidance, context.\n"
+                    "- guidance tells how to clean.\n"
+                    "- context gives examples of dirty→clean.\n"
+                    "- Use both to clean the value.\n"
+                    'Return STRICT JSON on ONE line using DOUBLE quotes exactly as:\n'
+                    '{"value": <cleaned_value>, "table_name": "", "row_number": "", "object_id": ""}\n'
+                    'No extra text.'
             },
             {"role": "user", "content": text},
         ]
         return messages
+
+
 
     def generate(self, text: str, retrieved: list) -> str:
         try:
@@ -33,6 +38,9 @@ class Llama3_1(LanguageModel):
                 messages=text,
                 keep_alive="10m",
             )
+            print('text:', text)
+            print("response: ", response)
+
             return self.extract_value_citation(
                 response["message"]["content"], retrieved
             )

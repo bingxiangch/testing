@@ -1,3 +1,5 @@
+import json
+
 def search_preprocess(
     index_type, pivot_names, pivot_row_values, target_name, target_row_value
 ):
@@ -17,52 +19,32 @@ def search_preprocess(
     return search
 
 
-def prompt_preprocess(
-    description, target_name, target_row_value, pivot_names, pivot_row_values, context
-):
-    search_str = str({p: v for p, v in zip(pivot_names, pivot_row_values)})
-    # print("DOING PROMPT PROCESS FOR:", search_str)
-    # print("CONTEXT:", context)
-    # If context is provided, the prompt will include it and ask to use it
+
+def prompt_preprocess(description, target_name, target_row_value,
+                      pivot_names, pivot_row_values, context):
+    # """
+    # Return a very simple prompt with 'value' and 'guidance'.
+    # """
+    # val = target_row_value.get("value") if isinstance(target_row_value, dict) else target_row_value
+    # guidance = description or "Clean/transform the value appropriately."
+    # return f'{{"value": "{val}", "guidance": "{guidance}"}}'
+
+
+    """
+    Build a minimal user prompt with only: context, value, guidance.
+    - context: pass through as-is (list of dicts/strings). Keep it small.
+    - value: raw cell value (stringified).
+    - guidance: short, imperative rule.
+    """
+    val = target_row_value.get("value") if isinstance(target_row_value, dict) else target_row_value
+    payload = {
+        "value": "" if val is None else str(val),
+        "guidance": description or "Clean or impute the value according to the rule.",
+    }
+    # simple + safe: keep only the 'values' strings, first 3
     if context:
-        # print("", context)
-        # Make Context String
-        context_str = ", \n".join(
-            [
-                f"Object {i}: \nAttributes = {context[i]['values']} | table_name = {context[i]['table_name']} | row_number = {context[i]['row_number']}"
-                for i in range(len(context))
-            ]
-        )
-        # print("MADE CONTEXT STRING")
-        # Make full prompt
-        base_prompt = f"""Given the context, provide the value for the missing attribute in the Target Object. Use only the provided context information.
-        
-Additonal information that may be useful: {description}
-
-Context Objects:
-{context_str}
-
-Target Object:
-Attributes = { {pivot_names[i]:pivot_row_values['values'][i] for i in range(len(pivot_names))} }
-Missing Attribute Name = {target_name}
-"""
-        # print("MADE BASE PROMPT")
-    # If there is no context, the prompt asks the model to use its own information
-    else:
-        # print("IN THE ELSE")
-        base_prompt = f"""Given the Target Object, provide the value for the missing attribute.        
-
-Additonal information that may be useful: {description}
-
-Context: None
-
-Target Object:
-Attributes = { {pivot_names[i]:pivot_row_values['values'][i] for i in range(len(pivot_names))} }
-Missing Attribute Name = {target_name}
-"""
-        # print("ELSE PROMPT:", base_prompt)
-
-    ### We are not using entity description right now. Add it later somehow in the base_prompt
-    # description_info = f"{description}. " if description else ""
-
-    return base_prompt
+        payload["context"] = [c["values"] for c in context if isinstance(c, dict) and "values" in c][:3]
+    # if context:
+    #     payload["context"] = context  # keep minimal; you control what you put here
+        # payload["context"] = "dirty: 13 hrs and 8 min → clean: 788"
+    return json.dumps(payload, ensure_ascii=False)

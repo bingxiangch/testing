@@ -31,7 +31,7 @@ const CustomToolbar = (props) => (
           startIcon={<KeyboardDoubleArrowDownIcon />}
           onClick={props.onApplyRepairs}
         >
-          Apply Repairs
+          Clean & Log (Append)
         </Button>
       )}
       {props.result.data.length !== 0 && (

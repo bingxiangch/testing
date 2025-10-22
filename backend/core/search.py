@@ -9,6 +9,7 @@ RERANK_MULTIPLE_TOP_K = 15
 
 
 async def search_data(
+    entity_description: str,
     index_name: str,
     index_type: str,
     target_name: str,
@@ -17,15 +18,13 @@ async def search_data(
     pivot_data: list[dict],
     will_rerank: bool = False,
 ) -> dict:
-
     ids = [data["id"] for data in target_data]
     target_values = [data["value"] for data in target_data]
     pivot_values = [data["values"] for data in pivot_data]
 
     # Check if index exists
     if not (
-        es_client.indices.exists(index=index_name)
-        and qdrant_client.collection_exists(collection_name=index_name)
+        qdrant_client.collection_exists(collection_name=index_name)
     ):
         return {"status": "fail", "message": "index does not exist"}
 
@@ -44,13 +43,14 @@ async def search_data(
         try:
             if index_type in ["semantic", "both"]:
                 # Format data into appropriate query format for Qdrant
-                search_query = search_preprocess(
-                    index_type="semantic",
-                    pivot_names=pivot_names,
-                    pivot_row_values=pvt_row,
-                    target_name=target_name,
-                    target_row_value=tgt,
-                )
+                # search_query = search_preprocess(
+                #     index_type="semantic",
+                #     pivot_names=pivot_names,
+                #     pivot_row_values=pvt_row,
+                #     target_name=target_name,
+                #     target_row_value=tgt,
+                # )
+                search_query = build_search_query(target_name, tgt,entity_description)
 
                 # Encode Query using Sentence Transformer
                 search_query_embedding = sentence_model.encode(search_query).tolist()
@@ -59,19 +59,20 @@ async def search_data(
                 qdrant_results = qdrant_client.search(
                     collection_name=index_name,
                     query_vector=search_query_embedding,
-                    limit=k,
+                    limit=1,
                 )  # Expected Format: [{"values": str, "table_name": str, "row_number": int, "score": float} , {"values": str, "table_name": str, "row_number": int, "score": float} , ... ]
-
                 qdrant_results_formatted = [
                     {
                         "values": x.payload["values"],
                         "table_name": x.payload["table_name"],
                         "row_number": x.payload["row_number"],
+                        "score": x.score
                     }
                     for x in qdrant_results
                 ]
 
                 search_results.append(qdrant_results_formatted)
+                
 
             if index_type in ["syntactic", "both"]:
                 # Format data into appropriate query format for ES
@@ -87,28 +88,7 @@ async def search_data(
                         }
                     },
                 }
-                # Get top-k results from ES
-                es_results = es_client.search(
-                    index=index_name,
-                    body=search_query_body,
-                    size=k,
-                )  # Expected Format: [{"values": str, "table_name": str, "row_number": int, "score": float} , {"values": str, "table_name": str, "row_number": int, "score": float} , ... ]
 
-                # print("RESULTS:", es_results["hits"]["hits"])
-                # print("PARSED RESULTS:", [x1["_source"] for x1 in es_results["hits"]["hits"]])
-                # search_results = [x1["_source"] for x1 in es_results["hits"]["hits"]]
-                # print("ES RESULTS (SINGLE)", [{**x1["_source"], "values": format_string_for_eval("{ " + x1["_source"]["values"].strip()[:-2] + " }").replace(" '", "'")} for x1 in es_results["hits"]["hits"]])
-                search_results.append(
-                    [
-                        {
-                            **x1["_source"],
-                            "values": format_string_for_eval(
-                                "{ " + x1["_source"]["values"].strip()[:-2] + " }"
-                            ).replace(" '", "'"),
-                        }
-                        for x1 in es_results["hits"]["hits"]
-                    ]
-                )
 
         except Exception as e:
             print("ERROR HERE 111", e)
@@ -123,6 +103,16 @@ async def search_data(
     # results is 2D list where for each target value, we have a list of top-k results
     # print("SEARCH RESULTS", type(results), results)
     return {"status": "success", "results": results}
+
+
+def build_search_query(
+    target_name: str,            # column name
+    target_data: str,            # dirty value
+    entity_description: str,     # guidance
+) -> str:
+    d = str(target_data).replace("'", "")
+
+    return f"For column {target_name}, {entity_description} for '{d}'."
 
 
 # Helper Function to format the values attribute for ES returned results

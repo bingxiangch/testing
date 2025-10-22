@@ -6,7 +6,7 @@ import { CssBaseline, Box } from "@mui/material";
 import { lightTheme, darkTheme } from "./themes";
 
 const App = () => {
-  const appname = "RetClean";
+  const appname = "AstraClean-RAG";
   const [darkMode, setDarkMode] = useState(false);
 
   useEffect(() => {

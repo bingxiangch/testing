@@ -31,37 +31,18 @@ const DataTuple = (props) => {
 
     setTable({ ...table, columns: columns, row: row });
   }, [props.sourceTuple]);
-
   return (
     <Box>
       <Paper sx={{ paddingLeft: "5px", backgroundColor: backgroundColor }}>
         <Typography fontSize="1.3rem">
-          <span style={{ fontWeight: "bold" }}>Table Source: </span>
-          {props.sourceTableName}
+          <span style={{ fontWeight: "bold" }}>Citation Source: </span>
+          {props.sourceTuple[0].table_name}
         </Typography>
         <Typography fontSize="1.3rem">
-          <span style={{ fontWeight: "bold" }}>Row Number: </span>
-          {props.sourceRowNumber}
+          <span style={{ fontWeight: "bold" }}>Evidence: </span>
+          {props.sourceTuple[0].values}
         </Typography>
       </Paper>
-      <DataGrid
-        rows={table.row}
-        columns={table.columns}
-        isRowSelectable={() => false}
-        columnVisibilityModel={{ id: false }}
-        hideFooter
-        sx={{
-          fontSize: "1.0rem",
-          ".MuiDataGrid-cell": {
-            border: 1,
-            borderColor: tableBorderColor,
-          },
-          "& .MuiDataGrid-columnHeader": {
-            backgroundColor: headerBackgroundColor,
-            color: headerTextColor,
-          },
-        }}
-      />
     </Box>
   );
 };

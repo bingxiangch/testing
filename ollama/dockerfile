@@ -1,5 +1,0 @@
-FROM ollama/ollama
-
-COPY ./pull-llama3.1-model.sh /pull-llama3.1-model.sh
-
-ENTRYPOINT ["/usr/bin/bash", "/pull-llama3.1-model.sh"]

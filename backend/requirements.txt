@@ -8,7 +8,7 @@ sentence-transformers
 elasticsearch
 qdrant-client
 python-multipart
-openai==0.28.1
+openai
 ollama
 anthropic
 rerankers

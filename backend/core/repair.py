@@ -1,7 +1,6 @@
 from typing import Optional
 from core.search import search_data
 from core.llm import prompt_with_data
-from core.rerank import rerank_data
 
 
 async def repair_data(
@@ -11,46 +10,65 @@ async def repair_data(
     pivot_names: list[str],
     pivot_data: list[dict],
     reasoner_name: str,
-    index_name: Optional[str],
+    index_name: list[str],
     index_type: Optional[str],
     reranker_type: Optional[str],
 ) -> dict:
 
-    # print("TARGET DATA", type(target_data), type(target_data[0]), target_data)
-    # print("TARGET NAME", type(target_name), target_name)
-    # print("PIVOT NAMES", type(pivot_names), pivot_names)
-    # print("PIVOT DATA", type(pivot_data), type(pivot_data[0]), pivot_data)
-    # Retrieve top-k nearest tuples from the index
-    # reranker_type = None  # FOR VLDB DEMO PURPOSES (IT WORKS DW)
     retrieved_list = []
+ 
     if index_name is not None:
-        search_results = await search_data(
-            index_name,
-            index_type,
-            target_name,  # Name of column to impute [str]
-            target_data,  # Value of target column list[strs]
-            pivot_names,
-            pivot_data,
-            reranker_type is not None,
-        )
-
-        if search_results["status"] == "fail":
-            return search_results
-        else:
+        if len(index_name) == 1:
+            # only one index → just use [0]
+            search_results = await search_data(
+                entity_description,
+                index_name[0],
+                index_type,
+                target_name,
+                target_data,
+                pivot_names,
+                pivot_data,
+                reranker_type is not None,
+            )
+            if search_results["status"] == "fail":
+                return search_results
             retrieved_list = search_results["results"]
 
-    # Rerank search results if reranker is specified
-
-    if reranker_type is not None:
-        rerank_results = await rerank_data(
-            reranker_type, target_name, pivot_names, pivot_data, retrieved_list
-        )
-
-        if rerank_results["status"] == "fail":
-            return rerank_results
         else:
-            retrieved_list = rerank_results["results"]
+            # multiple indices → accumulate results
+            for idx_name in index_name:
+                search_results = await search_data(
+                    entity_description,
+                    idx_name,
+                    index_type,
+                    target_name,
+                    target_data,
+                    pivot_names,
+                    pivot_data,
+                    reranker_type is not None,
+                )
+                if search_results["status"] == "fail":
+                    return search_results
+                retrieved_list.extend(search_results["results"])
 
+            # merge results into retrieved_list itself
+            if len(retrieved_list) > 1:
+                half = len(retrieved_list) // 2
+                first_half = retrieved_list[:half]
+                second_half = retrieved_list[half:]
+
+                retrieved_list = [
+                    [
+                        {
+                            "values": f"{f[0]['values']} || {s[0]['values']}",
+                            "table_name": f"{f[0]['table_name']} || {s[0]['table_name']}",
+                            "score": f"{f[0]['score']} || {s[0]['score']}",
+                        }
+                    ]
+                    for f, s in zip(first_half, second_half)
+                ]
+
+    # print("search_result: ", search_results)
     # Call model giving it nearest tuples and target tuple
     prompt_results = await prompt_with_data(
         reasoner_name,
@@ -66,7 +84,7 @@ async def repair_data(
         return prompt_results
     else:
         results = prompt_results["results"]
-
+    print("results: ", results)
     # Return final results to frontend
     # print("*"*50)
     # print("FINAL RETURNED RESULTS: ", results)

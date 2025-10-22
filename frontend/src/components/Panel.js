@@ -7,14 +7,18 @@ import {
   TextField,
   Button,
   CircularProgress,
+  FormControl,
+  InputLabel,
+  Select,
+  MenuItem,
+  Checkbox,
+  ListItemText,
 } from "@mui/material";
 import { createTheme, ThemeProvider, useTheme } from "@mui/material/styles";
 import Grid from "@mui/material/Unstable_Grid2";
 
 import FileInput from "./FileInput";
-import OptionButtonGroup from "./OptionButtonGroup";
 import CustomSelect from "./CustomSelect";
-import RadioButtonRegex from "./RadioButtonRegex";
 
 const buttonTheme = createTheme({
   palette: {
@@ -23,9 +27,10 @@ const buttonTheme = createTheme({
   shape: { borderRadius: 40 },
 });
 
+// Wrap a component with a label
 const ComponentGridWithName = (name, WrappedComponent) => {
   return (props) => (
-    <Grid container>
+    <Grid container spacing={1}>
       <Grid xs={12}>
         <Paper elevation={0}>
           <Typography>{name}</Typography>
@@ -38,50 +43,69 @@ const ComponentGridWithName = (name, WrappedComponent) => {
   );
 };
 
-const LabeledDivider = (props) => {
-  const theme = useTheme();
-  const borderColor = theme.palette.border.main;
-  return (
-    <Grid xs={12}>
-      <Divider
-        textAlign="left"
-        sx={{
-          padding: 1,
-          fontSize: "1.3rem",
-          "&::before, &::after": { borderTop: 3, borderColor: borderColor },
-        }}
-      >
-        {props.label}
-      </Divider>
-    </Grid>
-  );
-};
+// Multi-select for search index
+const MultiIndexSelect = ComponentGridWithName(
+  "Search Index Name",
+  ({
+    label = "Search Index",
+    indices = [],                 // ✅ safe default
+    selection = [],               // ✅ safe default
+    onChange = () => {},          // ✅ no-op default
+  }) => {
+    const labelId = "multi-index-label";
 
-const DirtyDataFileInput = ComponentGridWithName("Corrupt Data", FileInput);
+    const handleChange = (event) => {
+      const value = event.target.value;
+      // MUI multiple can return string or array
+      const next = Array.isArray(value)
+        ? value
+        : String(value)
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean);
+      onChange(next);
+    };
+
+    return (
+      <FormControl fullWidth>
+        <InputLabel id={labelId}>{label}</InputLabel>
+        <Select
+          labelId={labelId}
+          multiple
+          value={Array.isArray(selection) ? selection : []}
+          onChange={handleChange}
+          label={label}
+          renderValue={(selected) =>
+            Array.isArray(selected) ? selected.join(", ") : ""
+          }
+        >
+          {(indices ?? []).map((index) => (
+            <MenuItem key={index} value={index}>
+              <Checkbox
+                checked={
+                  Array.isArray(selection) && selection.includes(index)
+                }
+              />
+              <ListItemText primary={index} />
+            </MenuItem>
+          ))}
+        </Select>
+      </FormControl>
+    );
+  }
+);
+
+
+// Wrapped components
+const DirtyDataFileInput = ComponentGridWithName("Upload Dirty Data", FileInput);
+const DirtyColumnSelect = ComponentGridWithName("Target Column", CustomSelect);
 const EntityDescriptionTextField = ComponentGridWithName(
-  "Entity Description",
+  "Cleaning Guidance",
   TextField
 );
-const DirtyColumnSelect = ComponentGridWithName("Target Column", CustomSelect);
-const RepairOptionRadioButtons = ComponentGridWithName(
-  "Repair Values",
-  RadioButtonRegex
-);
-const PivotColumnSelect = ComponentGridWithName("Pivot Columns", CustomSelect);
 const ReasonerSelect = ComponentGridWithName("Reasoner", CustomSelect);
-const IndexNameSelect = ComponentGridWithName(
-  "Search Index Name",
-  CustomSelect
-);
-const IndexTypeOptionButtonGroup = ComponentGridWithName(
-  "Index Type",
-  OptionButtonGroup
-);
-const RerankerOptionButtonGroup = ComponentGridWithName(
-  "Reranker Type",
-  OptionButtonGroup
-);
 
+// Panel Component
 const Panel = (props) => {
   const theme = useTheme();
   const backgroundColor = theme.palette.background.paper;
@@ -90,25 +114,16 @@ const Panel = (props) => {
     <Box
       display="flex"
       flexDirection="column"
-      justifyContent="space-between"
+      gap={2}
       height="100%"
       width="100%"
-      padding={1}
+      padding={2}
       bgcolor={backgroundColor}
     >
       <DirtyDataFileInput
         type="single"
         fileName={props.dirtyDataFileName}
         onChange={props.onChangeDirtyDataFile}
-      />
-      <EntityDescriptionTextField
-        disabled={!props.isDirtyDataUploaded}
-        label="Entity is ..."
-        fullWidth
-        multiline
-        rows={2}
-        value={props.entityDescription}
-        onChange={(e) => props.onChangeEntityDescription(e.target.value)}
       />
       <DirtyColumnSelect
         disabled={!props.isDirtyDataUploaded}
@@ -119,24 +134,15 @@ const Panel = (props) => {
         groupedOptions={[{ name: "columns", options: props.columns }]}
         onChange={props.onSelectDirtyColumn}
       />
-      <RepairOptionRadioButtons
-        disabledFormRadioButtons={!props.isDirtyDataUploaded}
-        disabledTextField={!props.isRepairOptionCustom}
-        options={props.repairOptionState}
-        onChangeOption={props.onChangeRepairOption}
-        text={props.repairString}
-        onChangeText={props.onChangeRepairString}
-        defaultStrings={props.repairOptionDefaultStrings}
-      />
 
-      <PivotColumnSelect
+      <EntityDescriptionTextField
         disabled={!props.isDirtyDataUploaded}
-        label="Select"
-        selection={[...props.pivotColumns]}
-        multiple={true}
-        includeGroupNames={false}
-        groupedOptions={[{ name: "columns", options: props.columns }]}
-        onChange={props.onSelectPivotColumns}
+        label="Guidance ..."
+        fullWidth
+        multiline
+        rows={2}
+        value={props.entityDescription}
+        onChange={(e) => props.onChangeEntityDescription(e.target.value)}
       />
       <ReasonerSelect
         label="Select"
@@ -146,29 +152,14 @@ const Panel = (props) => {
         onChange={props.onSelectReasonerName}
       />
 
-      <LabeledDivider label="Retrieval Options" />
-
-      <IndexNameSelect
+      <MultiIndexSelect
         label="Select"
+        indices={props.searchIndexNames}
         selection={props.searchIndexName}
-        multiple={false}
-        includeGroupNames={false}
-        includeNone={true}
-        groupedOptions={[{ name: "indices", options: props.searchIndexNames }]}
         onChange={props.onSelectSearchIndexName}
       />
-      <IndexTypeOptionButtonGroup
-        disabled={props.searchIndexName === ""}
-        options={props.indexState}
-        onClick={props.onChangeIndexType}
-      />
-      <RerankerOptionButtonGroup
-        disabled={props.searchIndexName === ""}
-        options={props.rerankState}
-        onClick={props.onChangeRerankType}
-      />
 
-      <Grid mdOffset="auto" paddingTop={1}>
+      <Grid xs={12} display="flex" justifyContent="flex-end" paddingTop={1}>
         <ThemeProvider theme={buttonTheme}>
           <Button
             disabled={
@@ -183,7 +174,7 @@ const Panel = (props) => {
             onClick={props.onRunJob}
             sx={{ width: 120, height: 50 }}
           >
-            {props.isLoading ? <CircularProgress /> : "Start"}
+            {props.isLoading ? <CircularProgress size={24} /> : "Start"}
           </Button>
         </ThemeProvider>
       </Grid>

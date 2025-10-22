@@ -16,7 +16,6 @@ async def prompt_with_data(
     # Get model from initialized models
     if model_name not in initialized_models:
         return {"status": "fail", "message": "model not found"}
-
     model = initialized_models[model_name]
 
     if retrieved_list == []:
@@ -38,8 +37,7 @@ async def prompt_with_data(
             pivot_row_values,
             retrieved,
         )
-
-        # print("CREATED PROMPT:", prompt)
+        print("CREATED PROMPT:", prompt)
         try:
             wrapped_text = model.prompt_wrapper(prompt)  # Creates final prompt
             # print("WRAPPED TEXT:", wrapped_text)
@@ -52,7 +50,6 @@ async def prompt_with_data(
             return {"status": "fail", "message": str(e)}
 
         results.append(response)
-
     return {"status": "success", "results": results}
 
 

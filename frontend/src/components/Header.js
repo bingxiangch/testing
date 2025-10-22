@@ -24,7 +24,7 @@ const Header = (props) => {
               textDecoration: props.isRepairView ? "underline" : "none",
             }}
           >
-            Data Repair
+            Data Cleaning
           </Typography>
           <Typography
             variant="h5"
@@ -34,7 +34,7 @@ const Header = (props) => {
               textDecoration: !props.isRepairView ? "underline" : "none",
             }}
           >
-            Datalake Index
+            kb_log_index
           </Typography>
         </Stack>
         <Stack direction="row" spacing={1} alignItems="center">
